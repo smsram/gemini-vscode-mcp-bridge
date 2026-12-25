@@ -32,6 +32,8 @@ cd gemini-vscode-mcp-bridge
 .\start.ps1
 ```
 
+Or use the desktop UI (no terminal commands): double-click / run `desktop\start-desktop.ps1` (Node.js 18+ required). See [`desktop/README.md`](desktop/README.md).
+
 ### macOS / Linux
 
 ```bash
