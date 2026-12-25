@@ -86,7 +86,7 @@ Write-Host "  [OK] Python dependencies installed in .venv." -ForegroundColor Gre
 Write-Host "`n[5/5] Configuring secrets (.env)..." -ForegroundColor Yellow
 $createdPassphrase = ""
 if (Test-Path ".env") {
-    Write-Host "  [OK] Existing .env found — keeping your current secrets." -ForegroundColor Green
+    Write-Host "  [OK] Existing .env found - keeping your current secrets." -ForegroundColor Green Green
 } else {
     $bytes = New-Object byte[] 18
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
@@ -102,11 +102,11 @@ if (Test-Path ".env") {
     $geminiKey = Read-Host "  Optional: Enter GEMINI_API_KEY for inspect_media (press Enter to skip)"
     $geminiKey = $geminiKey.Trim()
 
-    @"
-PASSPHRASE=$createdPassphrase
-GEMINI_API_KEY=$geminiKey
-VSCODE_TOKEN=
-"@ | Set-Content -Path ".env" -Encoding UTF8
+    @(
+        "PASSPHRASE=$createdPassphrase"
+        "GEMINI_API_KEY=$geminiKey"
+        "VSCODE_TOKEN="
+    ) | Set-Content -Path ".env" -Encoding UTF8
 
     Write-Host "  [OK] Created .env." -ForegroundColor Green
 }
