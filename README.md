@@ -26,7 +26,7 @@ Connect **Gemini Web** (`gemini.google.com`) directly to your local **VS Code** 
 ### Windows (PowerShell)
 
 ```powershell
-git clone <your-repo-url>
+git clone https://github.com/smsram/gemini-vscode-mcp-bridge.git
 cd gemini-vscode-mcp-bridge
 .\setup.ps1
 .\start.ps1
@@ -35,7 +35,7 @@ cd gemini-vscode-mcp-bridge
 ### macOS / Linux
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/smsram/gemini-vscode-mcp-bridge.git
 cd gemini-vscode-mcp-bridge
 chmod +x setup.sh start.sh
 ./setup.sh
