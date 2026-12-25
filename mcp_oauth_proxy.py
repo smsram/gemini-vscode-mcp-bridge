@@ -744,8 +744,61 @@ async def proxy_mcp(request: Request, subpath: str = ""):
         target_url = f"{target_url}?{request.url.query}"
 
     client = httpx.AsyncClient(timeout=None)
-    req = client.build_request(request.method, target_url, headers=headers, content=body)
-    resp = await client.send(req, stream=True)
+    resp = None
+    last_connect_err = None
+    for attempt in range(3):
+        try:
+            req = client.build_request(request.method, target_url, headers=headers, content=body)
+            resp = await client.send(req, stream=True)
+            break
+        except httpx.ConnectError as exc:
+            last_connect_err = exc
+            if attempt < 2:
+                await asyncio.sleep(0.5 * (attempt + 1))
+                continue
+            await client.aclose()
+            msg = (
+                f"Cannot connect to VS Code MCP server at {VSCODE_HOST}:{VSCODE_PORT}. "
+                "Make sure VS Code is open and the VSCode IDE MCP extension is running."
+            )
+            print(f"[WARN] {request.method} {target_url} failed: {msg}")
+            if isinstance(rpc_payload, dict) and "id" in rpc_payload:
+                return JSONResponse(
+                    status_code=503,
+                    content={
+                        "jsonrpc": "2.0",
+                        "id": rpc_payload.get("id"),
+                        "error": {"code": -32000, "message": msg},
+                    },
+                )
+            return JSONResponse(
+                status_code=503,
+                content={"error": "vscode_mcp_unavailable", "detail": msg},
+            )
+        except httpx.RequestError as exc:
+            await client.aclose()
+            msg = f"Upstream request to VS Code MCP failed: {exc}"
+            print(f"[WARN] {request.method} {target_url} failed: {exc}")
+            if isinstance(rpc_payload, dict) and "id" in rpc_payload:
+                return JSONResponse(
+                    status_code=502,
+                    content={
+                        "jsonrpc": "2.0",
+                        "id": rpc_payload.get("id"),
+                        "error": {"code": -32000, "message": msg},
+                    },
+                )
+            return JSONResponse(
+                status_code=502,
+                content={"error": "upstream_error", "detail": msg},
+            )
+
+    if resp is None:
+        await client.aclose()
+        return JSONResponse(
+            status_code=503,
+            content={"error": "vscode_mcp_unavailable", "detail": str(last_connect_err or "No response")},
+        )
 
     resp_headers = {
         k: v
