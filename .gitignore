@@ -1,0 +1,14 @@
+# Local secrets & OAuth tokens
+.env
+.mcp_oauth_tokens.json
+
+# Python virtual environments & cache
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# OS files
+.DS_Store
+Thumbs.db
