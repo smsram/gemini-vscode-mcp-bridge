@@ -73,7 +73,7 @@ Only secrets live in `.env` (git-ignored):
 | :--- | :---: | :--- |
 | `PASSPHRASE` | Yes | Login passphrase for the OAuth `/authorize` screen |
 | `GEMINI_API_KEY` | No | Enables `inspect_media` for local image/video visual QA |
-| `VSCODE_TOKEN` | No | Only needed if you enabled `vscode-mcp-server.authToken` in VS Code |
+| `VSCODE_TOKEN` | No | If set, auto-synced to VS Code's `vscode-mcp-server.authToken`; leave blank for no local auth |
 
 Non-secret settings (`VSCODE_PORT = 9876`, `PROXY_PORT = 9877`, `GEMINI_VISION_MODEL = "gemini-3.5-flash-lite"`, `STOP_MCP_ON_EXIT = False`) live at the top of `mcp_oauth_proxy.py`.
 

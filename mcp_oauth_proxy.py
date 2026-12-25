@@ -75,7 +75,7 @@ PUBLIC_URL = os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
 
 # --- Secrets (loaded from .env) ---
 PASSPHRASE = os.environ.get("PASSPHRASE", "")
-VSCODE_TOKEN = os.environ.get("VSCODE_TOKEN", "")
+VSCODE_TOKEN = os.environ.get("VSCODE_TOKEN", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
 DEFAULT_VISION_RUBRIC = """You are a precise visual QA engineer inspecting a local project asset for another AI developer who cannot see the pixels directly.
@@ -157,6 +157,72 @@ def is_port_open(host: str, port: int, timeout: float = 1.0) -> bool:
             return True
     except OSError:
         return False
+
+
+def get_vscode_settings_path() -> str:
+    system = platform.system()
+    if system == "Windows":
+        base = os.environ.get("APPDATA", "")
+        return os.path.join(base, "Code", "User", "settings.json")
+    if system == "Darwin":
+        return os.path.expanduser(
+            "~/Library/Application Support/Code/User/settings.json"
+        )
+    return os.path.expanduser("~/.config/Code/User/settings.json")
+
+
+def sync_vscode_auth_token(token: str) -> bool:
+    """Sync VSCODE_TOKEN from .env into VS Code's vscode-mcp-server.authToken setting.
+
+    If VSCODE_TOKEN is set, writes it to settings.json so VS Code requires it.
+    If VSCODE_TOKEN is empty, removes any stale authToken so VS Code runs without auth.
+    Returns True if settings.json was modified, False otherwise.
+    """
+    settings_path = get_vscode_settings_path()
+    setting_key = "vscode-mcp-server.authToken"
+
+    if not os.path.isfile(settings_path):
+        if not token:
+            return False
+        os.makedirs(os.path.dirname(settings_path), exist_ok=True)
+        with open(settings_path, "w", encoding="utf-8") as f:
+            json.dump({setting_key: token}, f, indent=4)
+        print(f"[OK] Set {setting_key} in {settings_path}")
+        return True
+
+    try:
+        with open(settings_path, "r", encoding="utf-8") as f:
+            settings = json.load(f)
+    except json.JSONDecodeError as exc:
+        if token:
+            print(
+                f"[WARN] Could not parse '{settings_path}' (comments/trailing commas): {exc}. "
+                f"Set '{setting_key}' manually in VS Code settings to match VSCODE_TOKEN."
+            )
+        return False
+
+    if not isinstance(settings, dict):
+        return False
+
+    current = str(settings.get(setting_key) or "")
+    if token:
+        if current == token:
+            print(f"[OK] VS Code {setting_key} matches .env")
+            return False
+        settings[setting_key] = token
+        with open(settings_path, "w", encoding="utf-8") as f:
+            json.dump(settings, f, indent=4)
+        print(f"[OK] Updated {setting_key} in {settings_path}")
+        return True
+
+    if setting_key in settings and current:
+        del settings[setting_key]
+        with open(settings_path, "w", encoding="utf-8") as f:
+            json.dump(settings, f, indent=4)
+        print(f"[OK] Removed stale {setting_key} from {settings_path} (no-auth mode)")
+        return True
+
+    return False
 
 
 def ensure_vscode_mcp(wait_seconds: int = 25) -> None:
@@ -732,6 +798,13 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, handle_sigint)
     if not PASSPHRASE:
         print("[WARN] PASSPHRASE is not set in .env — OAuth login will be rejected.")
+    was_vscode_running = is_port_open(VSCODE_HOST, VSCODE_PORT)
+    token_changed = sync_vscode_auth_token(VSCODE_TOKEN)
+    if token_changed and was_vscode_running:
+        print(
+            "[INFO] VS Code was already running when authToken changed. "
+            "Reload VS Code (Ctrl+Shift+P -> Developer: Reload Window) if requests return 401."
+        )
     ensure_vscode_mcp()
     PUBLIC_URL = ensure_tailscale_funnel()
 
@@ -744,10 +817,17 @@ if __name__ == "__main__":
     display_url = PUBLIC_URL or "(not detected — check `tailscale status`)"
     mcp_url = f"{PUBLIC_URL}/mcp" if PUBLIC_URL else "(start Tailscale Funnel first)"
 
+    vscode_auth_status = (
+        "ENABLED (synced from .env)"
+        if VSCODE_TOKEN
+        else "DISABLED (no auth — VSCODE_TOKEN not set)"
+    )
+
     print("\n" + "=" * 64)
     print(f"  Tailscale Host URL : {display_url}")
     print(f"  Gemini MCP URL     : {mcp_url}")
     print(f"  Local Proxy        : http://127.0.0.1:{PROXY_PORT}")
+    print(f"  VS Code Auth       : {vscode_auth_status}")
     print(f"  Media Vision Tool  : {vision_status}")
     print("  Press CTRL+C to stop proxy and Tailscale Funnel.")
     print("=" * 64 + "\n")
