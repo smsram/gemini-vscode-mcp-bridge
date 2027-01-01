@@ -1174,7 +1174,6 @@ def inject_tool_into_tools_list_response(content: bytes, content_type: str) -> b
     return content
 
 
-atexit.register(cleanup)
 load_tokens()
 
 
@@ -1735,6 +1734,7 @@ def handle_sigint(signum, frame):
 
 
 if __name__ == "__main__":
+    atexit.register(cleanup)
     signal.signal(signal.SIGINT, handle_sigint)
     if not PASSPHRASE:
         print("[WARN] PASSPHRASE is not set in .env — OAuth login will be rejected.")
