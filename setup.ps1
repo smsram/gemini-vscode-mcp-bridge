@@ -86,7 +86,7 @@ Write-Host "  [OK] Python dependencies installed in .venv." -ForegroundColor Gre
 Write-Host "`n[5/5] Configuring secrets (.env)..." -ForegroundColor Yellow
 $createdPassphrase = ""
 if (Test-Path ".env") {
-    Write-Host "  [OK] Existing .env found - keeping your current secrets." -ForegroundColor Green Green
+    Write-Host "  [OK] Existing .env found - keeping your current secrets." -ForegroundColor Green
 } else {
     $bytes = New-Object byte[] 18
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)

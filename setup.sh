@@ -52,7 +52,7 @@ fi
 # 4. Python venv & dependencies
 echo ""
 echo "[4/5] Setting up Python virtual environment..."
-PYTHON_BIN=$(command -v python3 || command -v python)
+PYTHON_BIN=$(command -v python3 || command -v python || true)
 if [[ -z "$PYTHON_BIN" ]]; then
   echo "  Error: Python 3.10+ is required."
   exit 1

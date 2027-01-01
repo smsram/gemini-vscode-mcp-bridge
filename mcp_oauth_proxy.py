@@ -46,7 +46,7 @@ TOKEN_STORE_FILE = os.path.join(BASE_DIR, ".mcp_oauth_tokens.json")
 def load_env_file(path: str) -> None:
     if not os.path.isfile(path):
         return
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8-sig") as f:
         for raw_line in f:
             line = raw_line.strip()
             if not line or line.startswith("#") or "=" not in line:
