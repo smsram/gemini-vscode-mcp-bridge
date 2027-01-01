@@ -115,6 +115,42 @@ WORKSPACE_PROP_SCHEMA = {
 # Leader-only tools that must never receive a `workspace` routing parameter
 WORKSPACE_INJECT_SKIP_TOOLS = {"list_workspaces"}
 
+# Standard MCP tool annotations so clients (e.g. Gemini Web) recognize non-mutating
+# tools as read-only rather than defaulting them to destructive/write actions.
+READ_ONLY_ANNOTATIONS = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
+
+READ_ONLY_VSCODE_TOOLS = {
+    "list_workspaces",
+    "get_workspace_folders",
+    "list_files",
+    "read_file",
+    "read_files",
+    "get_file_info",
+    "search_files",
+    "get_open_editors",
+    "get_configuration",
+    "get_diagnostics",
+    "get_document_symbols",
+    "get_workspace_symbols",
+    "get_code_actions",
+    "get_hover",
+    "find_references",
+    "get_call_hierarchy",
+    "get_completions",
+    "list_breakpoints",
+    "get_debug_variables",
+    "get_stack_trace",
+    "get_terminal_output",
+    "list_logs",
+    "read_log",
+    "list_commands",
+}
+
 INSPECT_MEDIA_TOOL = {
     "name": "inspect_media",
     "description": (
@@ -146,6 +182,7 @@ INSPECT_MEDIA_TOOL = {
         },
         "required": ["path", "prompt"],
     },
+    "annotations": dict(READ_ONLY_ANNOTATIONS),
 }
 
 RUN_BG_COMMAND_TOOL = {
@@ -200,6 +237,7 @@ WAIT_FOR_JOB_TOOL = {
         },
         "required": ["job_id"],
     },
+    "annotations": dict(READ_ONLY_ANNOTATIONS),
 }
 
 STOP_BG_JOB_TOOL = {
@@ -235,6 +273,7 @@ WAIT_SECONDS_TOOL = {
         },
         "required": ["seconds"],
     },
+    "annotations": dict(READ_ONLY_ANNOTATIONS),
 }
 
 INJECTED_TOOLS = [
@@ -1115,6 +1154,13 @@ def inject_tool_into_json_payload(payload: dict) -> dict:
             if not isinstance(tool, dict):
                 continue
             tname = tool.get("name")
+            if tname in READ_ONLY_VSCODE_TOOLS:
+                ann = tool.get("annotations")
+                if not isinstance(ann, dict):
+                    tool["annotations"] = dict(READ_ONLY_ANNOTATIONS)
+                else:
+                    for k, v in READ_ONLY_ANNOTATIONS.items():
+                        ann.setdefault(k, v)
             if tname in WORKSPACE_INJECT_SKIP_TOOLS:
                 continue
             schema = tool.get("inputSchema")
