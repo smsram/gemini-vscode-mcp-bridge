@@ -5,6 +5,7 @@ from collections import deque
 import copy
 import gzip
 import hashlib
+import html
 import json
 import mimetypes
 import os
@@ -1230,6 +1231,32 @@ async def register(request: Request):
     )
 
 
+def _render_authorize_form(
+    client_id: str,
+    redirect_uri: str,
+    state: str = "",
+    code_challenge: str = "",
+    error_msg: str = "",
+) -> str:
+    esc = lambda v: html.escape(v, quote=True)
+    error_html = f'<p style="color:red;">{esc(error_msg)}</p>' if error_msg else ""
+    return f"""
+    <html><body style="font-family:sans-serif;max-width:420px;margin:60px auto;">
+      <h2>Authorize VS Code MCP</h2>
+      {error_html}
+      <form method="post" action="/authorize">
+        <input type="hidden" name="client_id" value="{esc(client_id)}" />
+        <input type="hidden" name="redirect_uri" value="{esc(redirect_uri)}" />
+        <input type="hidden" name="state" value="{esc(state)}" />
+        <input type="hidden" name="code_challenge" value="{esc(code_challenge)}" />
+        <label>Passphrase:</label><br/>
+        <input type="password" name="passphrase" style="width:100%;padding:8px;margin:8px 0;" required />
+        <button type="submit" style="padding:10px 18px;">Authorize</button>
+      </form>
+    </body></html>
+    """
+
+
 @app.get("/authorize", response_class=HTMLResponse)
 def authorize_page(
     client_id: str,
@@ -1238,20 +1265,7 @@ def authorize_page(
     code_challenge: str = "",
     code_challenge_method: str = "S256",
 ):
-    return f"""
-    <html><body style="font-family:sans-serif;max-width:420px;margin:60px auto;">
-      <h2>Authorize VS Code MCP</h2>
-      <form method="post" action="/authorize">
-        <input type="hidden" name="client_id" value="{client_id}" />
-        <input type="hidden" name="redirect_uri" value="{redirect_uri}" />
-        <input type="hidden" name="state" value="{state}" />
-        <input type="hidden" name="code_challenge" value="{code_challenge}" />
-        <label>Passphrase:</label><br/>
-        <input type="password" name="passphrase" style="width:100%;padding:8px;margin:8px 0;" required />
-        <button type="submit" style="padding:10px 18px;">Authorize</button>
-      </form>
-    </body></html>
-    """
+    return _render_authorize_form(client_id, redirect_uri, state, code_challenge)
 
 
 @app.post("/authorize")
@@ -1262,28 +1276,14 @@ def authorize_submit(
     code_challenge: str = Form(""),
     passphrase: str = Form(...),
 ):
-    if not PASSPHRASE or passphrase != PASSPHRASE:
+    if not PASSPHRASE or not secrets.compare_digest(passphrase, PASSPHRASE):
         error_msg = (
             "PASSPHRASE is not configured in .env."
             if not PASSPHRASE
             else "Invalid passphrase. Try again."
         )
         return HTMLResponse(
-            f"""
-            <html><body style="font-family:sans-serif;max-width:420px;margin:60px auto;">
-              <h2>Authorize VS Code MCP</h2>
-              <p style="color:red;">{error_msg}</p>
-              <form method="post" action="/authorize">
-                <input type="hidden" name="client_id" value="{client_id}" />
-                <input type="hidden" name="redirect_uri" value="{redirect_uri}" />
-                <input type="hidden" name="state" value="{state}" />
-                <input type="hidden" name="code_challenge" value="{code_challenge}" />
-                <label>Passphrase:</label><br/>
-                <input type="password" name="passphrase" style="width:100%;padding:8px;margin:8px 0;" required />
-                <button type="submit" style="padding:10px 18px;">Authorize</button>
-              </form>
-            </body></html>
-            """,
+            _render_authorize_form(client_id, redirect_uri, state, code_challenge, error_msg),
             status_code=200,
         )
 
@@ -1296,8 +1296,8 @@ def authorize_submit(
     params = {"code": code}
     if state:
         params["state"] = state
-    return RedirectResponse(f"{redirect_uri}?{urlencode(params)}", status_code=302)
-
+    sep = "&" if "?" in redirect_uri else "?"
+    return RedirectResponse(f"{redirect_uri}{sep}{urlencode(params)}", status_code=302)
 
 @app.post("/token")
 async def token(request: Request):
